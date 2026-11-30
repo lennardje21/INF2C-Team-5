@@ -61,10 +61,15 @@ see the accounts further down, but cannot change them. Nobody changes or deletes
 account, or grants access they do not have themselves; that gives `403`, as does an account
 in another warehouse. A duplicate email gives `409`.
 
-Creating an account (`POST /api/v2/accounts`) returns its API key once;
-`POST /api/v2/accounts/{id}/api_key` replaces a key, also your own. `DELETE` is a soft
-delete: the account stays in the database without name, email or key, so its key stops
-working at once and the account no longer appears in the API.
+Creating an account (`POST /api/v2/accounts`) returns its API key once. To issue
+a new key for an existing account, send `POST /api/v2/accounts/{id}/api_key` with
+your `API_KEY` header and an empty body. An admin can do this for users and
+floormanagers in their own warehouse. Accounts can also replace their own key.
+The `200 OK` response contains the account ID and the new key. Save the key
+securely when you receive it. The previous key stops working immediately.
+
+`DELETE` soft-deletes the account. Its name, email and key are removed, and it
+no longer appears in the API.
 
 ```sh
 curl -H "API_KEY: your-key" http://localhost:3000/api/v2/warehouses/1
