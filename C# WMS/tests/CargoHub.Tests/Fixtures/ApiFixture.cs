@@ -66,8 +66,13 @@ public sealed class ApiFixture : IAsyncLifetime
         {
             // Not "Development", so a developer's own user secrets are not loaded.
             builder.UseEnvironment("Testing");
+            // The blockade job is switched off here so it does not run during other tests.
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
-                new Dictionary<string, string?> { ["ConnectionStrings:CargoHub"] = ConnectionString }));
+                new Dictionary<string, string?>
+                {
+                    ["ConnectionStrings:CargoHub"] = ConnectionString,
+                    ["BlockadeDetection:Enabled"] = "false"
+                }));
         });
         Client = _factory.CreateClient();
         Client.DefaultRequestHeaders.Add(ApiKeyMiddleware.HeaderName, apiKey);
@@ -92,6 +97,21 @@ public sealed class ApiFixture : IAsyncLifetime
         foreach (var (name, value) in parameters)
             command.Parameters.AddWithValue(name, value);
         return Convert.ToInt32(await command.ExecuteScalarAsync());
+    }
+
+    public async Task<List<int>> QueryIntListAsync(string sql, params (string Name, object Value)[] parameters)
+    {
+        await using var connection = new MySqlConnection(ConnectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        foreach (var (name, value) in parameters)
+            command.Parameters.AddWithValue(name, value);
+        await using var reader = await command.ExecuteReaderAsync();
+        var values = new List<int>();
+        while (await reader.ReadAsync())
+            values.Add(reader.GetInt32(0));
+        return values;
     }
 
     public async Task<string> QueryStringAsync(string sql, params (string Name, object Value)[] parameters)

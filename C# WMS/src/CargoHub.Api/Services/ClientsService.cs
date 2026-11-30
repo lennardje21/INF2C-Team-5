@@ -12,9 +12,10 @@ public sealed class ClientsService(
     MySqlRepository<Order> orders,
     MySqlRepository<OrderItem> orderItems)
 {
-    /// <summary>Returns all clients.</summary>
-    public Task<IReadOnlyList<Client>> GetAllAsync(CancellationToken cancellationToken = default) =>
-        clients.GetAsync(cancellationToken: cancellationToken);
+    /// <summary>Returns one page of clients.</summary>
+    public Task<PagedResult<Client>> GetPageAsync(
+        PageRequest page, CancellationToken cancellationToken = default) =>
+        clients.GetAsync(page, cancellationToken: cancellationToken);
 
     /// <summary>Returns one client, or null if not found.</summary>
     public async Task<Client?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
@@ -24,28 +25,26 @@ public sealed class ClientsService(
     }
 
     /// <summary>
-    /// Returns the orders where the client is the client, ship-to or bill-to client,
+    /// Returns one page of the orders where the client is the client, ship-to or bill-to client,
     /// each with its items. Returns null if the client does not exist.
     /// </summary>
-    public async Task<IReadOnlyList<Order>?> GetOrdersAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<PagedResult<Order>?> GetOrdersAsync(
+        int id, PageRequest page, CancellationToken cancellationToken = default)
     {
         await using var connection = await factory.OpenAsync(cancellationToken);
         if (await FindAsync(connection, id, cancellationToken) is null)
             return null;
 
-        var result = new Dictionary<int, Order>();
-        foreach (var column in new[] { "client_id", "ship_to_client_id", "bill_to_client_id" })
-        {
-            var matches = await orders.GetAsync(connection, null,
-                new Dictionary<string, object?> { [column] = id }, cancellationToken);
-            foreach (var order in matches)
-                result.TryAdd(order.Id, order);
-        }
-
-        foreach (var order in result.Values)
-            order.Items = (await orderItems.GetAsync(connection, null,
-                new Dictionary<string, object?> { ["order_id"] = order.Id }, cancellationToken)).ToList();
-        return result.Values.OrderBy(o => o.Id).ToList();
+        var result = await orders.GetAsync(connection, null, page,
+            new Dictionary<string, object?> { ["client_id|ship_to_client_id|bill_to_client_id"] = id },
+            cancellationToken);
+        var itemsByOrder = (await orderItems.GetAsync(connection, null,
+                new Dictionary<string, object?> { ["order_id"] = result.Items.Select(o => o.Id) },
+                cancellationToken))
+            .ToLookup(i => i.OrderId);
+        foreach (var order in result.Items)
+            order.Items = itemsByOrder[order.Id].ToList();
+        return result;
     }
 
     /// <summary>Creates a client; the id and timestamps are set here.</summary>
