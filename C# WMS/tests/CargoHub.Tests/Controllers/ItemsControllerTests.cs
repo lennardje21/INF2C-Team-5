@@ -44,12 +44,11 @@ public sealed class ItemsControllerTests(ApiFixture fixture)
     [Fact]
     public async Task GetItems_ReturnsSeededItems()
     {
-        var items = await _client.GetFromJsonAsync<List<Item>>(Url);
+        var items = await _client.GetPageAsync<Item>(Url);
         var expected = await fixture.QueryIntAsync("SELECT COUNT(*) FROM `item`");
 
-        Assert.NotNull(items);
-        Assert.Equal(expected, items.Count);
-        Assert.NotEmpty(items);
+        Assert.Equal(expected, items.Total);
+        Assert.NotEmpty(items.Items);
     }
 
     [Theory]
@@ -57,10 +56,9 @@ public sealed class ItemsControllerTests(ApiFixture fixture)
     [InlineData("item_groups")]
     [InlineData("item_types")]
     [InlineData("suppliers")]
-    public async Task GetRelatedItems_ReturnsOnlyMatchingItemsInV1Format(string resource)
+    public async Task GetRelatedItems_ReturnsOnlyMatchingItems(string resource)
     {
-        var allItems = await _client.GetFromJsonAsync<List<Item>>(Url);
-        Assert.NotNull(allItems);
+        var allItems = await _client.GetAllAsync<Item>(Url);
         Assert.NotEmpty(allItems);
 
         int RelatedId(Item item) => resource switch
@@ -76,18 +74,17 @@ public sealed class ItemsControllerTests(ApiFixture fixture)
         var expected = allItems.Where(item => RelatedId(item) == id).ToList();
         Assert.Contains(allItems, item => RelatedId(item) != id);
 
+        // Both lists are paged and ordered the same way, so they must agree row for row.
         var path = $"/api/v2/{resource}/{id}/items";
         if (resource == "suppliers")
         {
-            var actual = await _client.GetFromJsonAsync<List<Item>>(path);
-            Assert.NotNull(actual);
+            var actual = await _client.GetAllAsync<Item>(path);
             Assert.Equal(expected.Select(item => item.Id), actual.Select(item => item.Id));
             Assert.All(actual, item => Assert.Equal(id, item.SupplierId));
         }
         else
         {
-            var actual = await _client.GetFromJsonAsync<List<int>>(path);
-            Assert.NotNull(actual);
+            var actual = await _client.GetAllAsync<int>(path);
             Assert.Equal(expected.Select(item => item.Id), actual);
         }
     }
@@ -102,7 +99,9 @@ public sealed class ItemsControllerTests(ApiFixture fixture)
         using var response = await _client.GetAsync($"/api/v2/{resource}/999999999/items");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("[]", (await response.Content.ReadAsStringAsync()).Trim());
+        var page = (await response.Content.ReadFromJsonAsync<PagedResponse<System.Text.Json.JsonElement>>())!;
+        Assert.Empty(page.Items);
+        Assert.Equal(0, page.Total);
     }
 
     [Theory]
@@ -145,9 +144,8 @@ public sealed class ItemsControllerTests(ApiFixture fixture)
         var expected = await fixture.QueryIntAsync("SELECT COUNT(*) FROM `inventory` WHERE `item_id` = @id", ("@id", id));
 
 
-        var inventory = await _client.GetFromJsonAsync<List<Inventory>>($"{Url}/{id}/inventory");
-        
-        Assert.NotNull(inventory);
+        var inventory = await _client.GetAllAsync<Inventory>($"{Url}/{id}/inventory");
+
         Assert.Equal(expected, inventory.Count);
         Assert.All(inventory, i => Assert.Equal(id, i.ItemId));
     }

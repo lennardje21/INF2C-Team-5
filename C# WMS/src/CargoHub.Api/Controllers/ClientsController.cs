@@ -1,5 +1,7 @@
+using CargoHub.Api.Data;
 using CargoHub.Api.Models;
 using CargoHub.Api.Services;
+using CargoHub.Api.Validation;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CargoHub.Api.Controllers;
@@ -9,11 +11,14 @@ namespace CargoHub.Api.Controllers;
 [Route("api/v2/clients")]
 public class ClientsController(ClientsService clientsService) : ControllerBase
 {
-    /// <summary>Returns all clients.</summary>
+    /// <summary>Returns one page of clients.</summary>
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<Client>>> GetClients(CancellationToken cancellationToken)
+    [ProducesResponseType<PagedResult<Client>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<PagedResult<Client>>> GetClients(
+        [FromQuery] ListQuery query, CancellationToken cancellationToken)
     {
-        return Ok(await clientsService.GetAllAsync(cancellationToken));
+        return Ok(await clientsService.GetPageAsync(query.ToPageRequest(), cancellationToken));
     }
 
     /// <summary>Returns one client.</summary>
@@ -30,11 +35,15 @@ public class ClientsController(ClientsService clientsService) : ControllerBase
         return Ok(client);
     }
 
-    /// <summary>Returns the orders of the client, with their items.</summary>
+    /// <summary>Returns one page of the orders of the client, with their items.</summary>
     [HttpGet("{id:int}/orders")]
-    public async Task<ActionResult<IEnumerable<Order>>> GetClientOrders(int id, CancellationToken cancellationToken)
+    [ProducesResponseType<PagedResult<Order>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PagedResult<Order>>> GetClientOrders(
+        int id, [FromQuery] ListQuery query, CancellationToken cancellationToken)
     {
-        var orders = await clientsService.GetOrdersAsync(id, cancellationToken);
+        var orders = await clientsService.GetOrdersAsync(id, query.ToPageRequest(), cancellationToken);
 
         if (orders is null)
         {

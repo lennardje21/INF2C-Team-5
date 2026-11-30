@@ -1,5 +1,7 @@
+using CargoHub.Api.Data;
 using CargoHub.Api.Models;
 using CargoHub.Api.Services;
+using CargoHub.Api.Validation;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CargoHub.Api.Controllers;
@@ -9,11 +11,14 @@ namespace CargoHub.Api.Controllers;
 [Route("api/v2/item_lines")]
 public class ItemLinesController(ItemLinesService itemLinesService) : ControllerBase
 {
-    /// Returns all item lines.
+    /// Returns one page of item lines.
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<ItemLine>>> GetItemLines(CancellationToken cancellationToken)
+    [ProducesResponseType<PagedResult<ItemLine>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<PagedResult<ItemLine>>> GetItemLines(
+        [FromQuery] ListQuery query, CancellationToken cancellationToken)
     {
-        return Ok(await itemLinesService.GetAllAsync(cancellationToken));
+        return Ok(await itemLinesService.GetPageAsync(query.ToPageRequest(), cancellationToken));
     }
 
     /// Returns one item line.
@@ -24,12 +29,14 @@ public class ItemLinesController(ItemLinesService itemLinesService) : Controller
         return itemLine is null ? NotFound() : Ok(itemLine);
     }
 
-    /// Returns the IDs of items in an item line.
+    /// Returns one page of the IDs of items in an item line.
     [HttpGet("{id:int}/items")]
-    public async Task<ActionResult<IEnumerable<int>>> GetItemLineItems(
-        int id, CancellationToken cancellationToken)
+    [ProducesResponseType<PagedResult<int>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<PagedResult<int>>> GetItemLineItems(
+        int id, [FromQuery] ListQuery query, CancellationToken cancellationToken)
     {
-        var items = await itemLinesService.GetItemsAsync(id, cancellationToken);
+        var items = await itemLinesService.GetItemsAsync(id, query.ToPageRequest(), cancellationToken);
         return Ok(items);
     }
 
