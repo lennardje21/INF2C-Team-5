@@ -8,12 +8,18 @@ updates:
       - "/C# WMS/tests/CargoHub.Tests"
     schedule:
       interval: "weekly"
+    groups:
+      nuget-updates:
+        patterns: ["*"]
 
   - package-ecosystem: "docker"
     target-branch: "development"
     directory: "/C# WMS"
     schedule:
       interval: "weekly"
+    groups:
+      docker-updates:
+        patterns: ["*"]
 
   - package-ecosystem: "docker-compose"
     target-branch: "development"
@@ -22,6 +28,9 @@ updates:
       - "/C# WMS/deploy"
     schedule:
       interval: "weekly"
+    groups:
+      docker-compose-updates:
+        patterns: ["*"]
     ignore:
       - dependency-name: "ghcr.io/lennardje21/inf2c-team-5"
 
@@ -30,3 +39,6 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      github-actions-updates:
+        patterns: ["*"]
