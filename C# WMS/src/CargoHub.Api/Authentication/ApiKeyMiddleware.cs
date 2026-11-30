@@ -12,6 +12,7 @@ public sealed class ApiKeyMiddleware(RequestDelegate next, ILogger<ApiKeyMiddlew
     private const string AccountsResource = "accounts";
     private const string MetricsResource = "metrics";
     private const string BlockadeSettingsResource = "blockade-settings";
+    private const string AccessResource = "access";
 
     public async Task InvokeAsync(HttpContext context, ApiUsersService apiUsersService)
     {
@@ -36,13 +37,18 @@ public sealed class ApiKeyMiddleware(RequestDelegate next, ILogger<ApiKeyMiddlew
             return;
         }
 
+        // Set before the permission check, so the access log (AccessLogMiddleware) also
+        // records which account was refused with a 403.
+        context.Items[typeof(ApiUser)] = user;
+
         // The account endpoints are open to every account: what an account may see and do
         // there follows from its role (AccountPolicy), not from endpoint permissions.
         // The metrics endpoints (read-only performance overview) are open to every account.
+        // The access audits check the role in the controller.
         var resource = GetResource(context.Request.Path);
         var method = GetPermissionMethod(context.Request.Method);
         if (resource is null || method is null ||
-            (resource is not (AccountsResource or MetricsResource or BlockadeSettingsResource) && !user.HasAccess(resource, method)))
+            (resource is not (AccountsResource or MetricsResource or BlockadeSettingsResource or AccessResource) && !user.HasAccess(resource, method)))
         {
             logger.LogWarning("{App} denied {Method} {Path}",
                 user.App, context.Request.Method, context.Request.Path);
@@ -51,7 +57,6 @@ public sealed class ApiKeyMiddleware(RequestDelegate next, ILogger<ApiKeyMiddlew
             return;
         }
 
-        context.Items[typeof(ApiUser)] = user;
         await next(context);
     }
 
