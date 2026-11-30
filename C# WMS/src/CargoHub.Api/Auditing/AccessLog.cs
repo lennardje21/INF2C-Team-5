@@ -6,11 +6,14 @@ using Microsoft.Extensions.Options;
 namespace CargoHub.Api.Auditing;
 
 // One request under /api, as one JSON line in access-dd-mm-yyyy.log. Account and role are
-// null when the request had no valid API key.
+// null when the request had no valid API key. The status code shows whether access was
+// granted or refused (401/403), as ISO 27001 asks for both.
 public sealed record AccessEntry(
     [property: JsonPropertyName("endpoint")] string Endpoint,
+    [property: JsonPropertyName("method")] string Method,
     [property: JsonPropertyName("account")] int? Account,
     [property: JsonPropertyName("role")] string? Role,
+    [property: JsonPropertyName("status_code")] int StatusCode,
     [property: JsonPropertyName("timestamp")] string Timestamp);
 
 // Settings for the access log (NFR-3), from the "AccessLog" section in appsettings.json.

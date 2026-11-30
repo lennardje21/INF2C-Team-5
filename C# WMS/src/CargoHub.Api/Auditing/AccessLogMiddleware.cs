@@ -17,16 +17,26 @@ public sealed class AccessLogMiddleware(RequestDelegate next, AccessLog log, Tim
 
         // Read before the request, so nothing further down the pipeline can change it.
         var endpoint = context.Request.Path.Value ?? "/";
+        var method = context.Request.Method;
         var timestamp = time.GetUtcNow().UtcDateTime.ToString(AccessLog.TimestampFormat);
+        var failed = false;
         try
         {
             await next(context);
+        }
+        catch
+        {
+            // The exception handler further up turns this into a 500 after this point, so
+            // the response does not show it yet.
+            failed = true;
+            throw;
         }
         finally
         {
             // Null when the API key was missing or unknown.
             var user = context.Items[typeof(ApiUser)] as ApiUser;
-            log.Add(new AccessEntry(endpoint, user?.AccountId, user?.Role, timestamp));
+            var statusCode = failed ? StatusCodes.Status500InternalServerError : context.Response.StatusCode;
+            log.Add(new AccessEntry(endpoint, method, user?.AccountId, user?.Role, statusCode, timestamp));
         }
     }
 }
