@@ -92,7 +92,7 @@ services:
   api-b: *api
 
   nginx:
-    image: nginx:1.28
+    image: nginx:1.31
     restart: unless-stopped
     logging: *logging
     # A directory, not a single file: git replaces the file on deploy, and a file mount
