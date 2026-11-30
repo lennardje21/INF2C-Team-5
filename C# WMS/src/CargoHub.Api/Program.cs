@@ -97,11 +97,12 @@ app.UseStatusCodePages(context =>
 );
 app.UseRouting();
 
-// Endpoint overview: /openapi/v2.json for tools, /docs for people.
-// Both are outside /api, so they need no API key; calling an endpoint still does.
+// Endpoint overview: /openapi/v2.json for tools, /api/v2/docs for people.
+// Neither is a controller, so ApiKeyMiddleware lets them through without an API key;
+// calling an endpoint still needs one.
 app.MapOpenApi();
 app.MapScalarApiReference(
-    "/docs",
+    "/api/v2/docs",
     options =>
     {
         options
@@ -121,8 +122,8 @@ app.UseAuthorization();
 app.MapControllers();
 
 // For uptime monitors and the Docker healthcheck: 200 "Healthy", or 503 "Unhealthy" when
-// MySQL is down. Outside /api, so it needs no API key.
-app.MapHealthChecks("/health");
+// MySQL is down. Not a controller, so ApiKeyMiddleware lets it through without an API key.
+app.MapHealthChecks("/api/v2/health");
 
 // A deliberately slow endpoint to try out the slow-request mail: GET /dev/slow?ms=500.
 // Only when Performance:TestEndpointEnabled is true (appsettings.Development.json).

@@ -96,7 +96,7 @@ public sealed class PerformanceMiddlewareTests : IDisposable
     public async Task HealthChecks_AreNotLogged()
     {
         var nextCalled = false;
-        var entries = await RunAsync("/health", _ =>
+        var entries = await RunAsync("/api/v2/health", _ =>
         {
             nextCalled = true;
             return Task.CompletedTask;

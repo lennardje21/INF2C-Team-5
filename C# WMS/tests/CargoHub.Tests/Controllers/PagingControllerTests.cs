@@ -526,7 +526,7 @@ public sealed class PagingControllerTests(ApiFixture fixture)
         return document;
     }
 
-    // Documentation (FR-1.3): /docs is generated from /openapi/v2.json
+    // Documentation (FR-1.3): /api/v2/docs is generated from /openapi/v2.json
 
     [Fact]
     public async Task OpenApi_DescribesTheParametersAndThePagedResponse()

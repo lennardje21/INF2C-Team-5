@@ -13,9 +13,9 @@ public sealed class PerformanceMiddleware(
 {
     public async Task InvokeAsync(HttpContext context)
     {
-        // The Docker healthcheck calls /health every 5 seconds per container; measuring
+        // The Docker healthcheck calls /api/v2/health every 5 seconds per container; measuring
         // those would bury the real requests.
-        if (context.Request.Path.StartsWithSegments("/health"))
+        if (context.Request.Path.StartsWithSegments("/api/v2/health"))
         {
             await next(context);
             return;
