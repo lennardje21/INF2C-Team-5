@@ -30,12 +30,15 @@ public class TransfersController(TransfersService transfersService) : Controller
         return transfer is null ? NotFound() : Ok(transfer);
     }
 
-    // Get the items of a transfer by transfer ID. Returns 404 if the transfer is not found.
+    // Get one page of the items of a transfer by transfer ID. Returns 404 if the transfer is not found.
     [HttpGet("{id:int}/items")]
-    public async Task<ActionResult<IEnumerable<TransferItem>>> GetTransferItems(
-        int id, CancellationToken cancellationToken)
+    [ProducesResponseType<PagedResult<TransferItem>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PagedResult<TransferItem>>> GetTransferItems(
+        int id, [FromQuery] ListQuery query, CancellationToken cancellationToken)
     {
-        var items = await transfersService.GetItemsAsync(id, cancellationToken);
+        var items = await transfersService.GetItemsAsync(id, query.ToPageRequest(), cancellationToken);
         return items is null ? NotFound() : Ok(items);
     }
 

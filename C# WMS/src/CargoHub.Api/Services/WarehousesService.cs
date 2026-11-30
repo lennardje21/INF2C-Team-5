@@ -29,9 +29,9 @@ public sealed class WarehousesService(
         return result.SingleOrDefault();
     }
 
-    // Get locations of a warehouse by warehouse id
-    public async Task<IReadOnlyList<Location>?> GetLocationsAsync(
-        int id, CancellationToken cancellationToken = default)
+    // Get one page of the locations of a warehouse by warehouse id
+    public async Task<PagedResult<Location>?> GetLocationsAsync(
+        int id, PageRequest page, CancellationToken cancellationToken = default)
     {
         var warehouse = await GetByIdAsync(id, cancellationToken);
 
@@ -41,6 +41,7 @@ public sealed class WarehousesService(
         }
 
         return await locations.GetAsync(
+            page,
             new Dictionary<string, object?> { ["warehouse_id"] = id },
             cancellationToken);
     }

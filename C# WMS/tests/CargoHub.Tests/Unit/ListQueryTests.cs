@@ -61,6 +61,14 @@ public sealed class ListQueryTests
     [InlineData("0001-01-01", true)]
     [InlineData("9999-12-31", true)]
     [InlineData("2024-02-29", true)]
+    [InlineData("2026-11-23T14:30:00", true)]
+    [InlineData("2026-11-23T14:30", true)]
+    [InlineData("2026-11-23T14:30:00Z", true)]
+    [InlineData("2026-11-23T14:30:00+01:00", true)]
+    [InlineData("2026-11-23T14:30:00-05:00", true)]
+    [InlineData("2026-11-23T14:30:00.123", true)]
+    [InlineData("2026-11-23T14:30:00.1234567Z", true)]
+    [InlineData("2026-11-23T00:00:00", true)]
     [InlineData("2026-02-29", false)]
     [InlineData("2026-13-01", false)]
     [InlineData("2026-1-1", false)]
@@ -68,13 +76,55 @@ public sealed class ListQueryTests
     [InlineData("01-31-2026", false)]
     [InlineData("31/01/2026", false)]
     [InlineData("20260131", false)]
-    [InlineData("2026-01-31T00:00:00Z", false)]
     [InlineData(" 2026-01-31", false)]
+    [InlineData("2026-01-31 ", false)]
     [InlineData("today", false)]
-    public void Dates_MustBeIso8601Days(string date, bool valid)
+    [InlineData("2026-11-23T25:00:00", false)]
+    [InlineData("2026-11-23T14:61:00", false)]
+    [InlineData("2026-11-23T14", false)]
+    [InlineData("2026-11-23 14:30:00", false)]
+    [InlineData("2026-11-23t14:30:00", false)]
+    [InlineData("23-11-2026T14:30:00", false)]
+    [InlineData("2026-11-23T14:30:00 Z", false)]
+    [InlineData("T14:30:00", false)]
+    public void Dates_MustBeIso8601(string date, bool valid)
     {
         Assert.Equal(valid, Validate(new ListQuery { From = date }).Count == 0);
         Assert.Equal(valid, Validate(new ListQuery { To = date }).Count == 0);
+    }
+
+    [Fact]
+    public void ADateWithoutATime_IsAWholeDay()
+    {
+        var request = new ListQuery { From = "2026-01-31", To = "2026-01-31" }.ToPageRequest();
+
+        Assert.Equal(PageDate.Day(new DateOnly(2026, 1, 31)), request.From);
+        Assert.Equal(PageDate.Day(new DateOnly(2026, 1, 31)), request.To);
+        Assert.True(request.To!.Value.WholeDay);
+    }
+
+    [Theory]
+    [InlineData("2026-11-23T14:30:00", 14, 30, 0)]
+    [InlineData("2026-11-23T14:30", 14, 30, 0)]
+    [InlineData("2026-11-23T14:30:00Z", 14, 30, 0)]
+    [InlineData("2026-11-23T14:30:00+01:00", 13, 30, 0)]
+    [InlineData("2026-11-23T14:30:00-05:00", 19, 30, 0)]
+    public void ADateTime_IsAPointInTimeInUtc_WithoutAnOffsetItIsUtc(string value, int hour, int minute, int second)
+    {
+        var request = new ListQuery { From = value, To = value }.ToPageRequest();
+
+        var expected = PageDate.At(new DateTime(2026, 11, 23, hour, minute, second, DateTimeKind.Utc));
+        Assert.Equal(expected, request.From);
+        Assert.Equal(expected, request.To);
+        Assert.False(request.From!.Value.WholeDay);
+    }
+
+    [Fact]
+    public void ADateTimeWithFractionalSeconds_KeepsTheFraction()
+    {
+        var request = new ListQuery { From = "2026-11-23T14:30:00.123456" }.ToPageRequest();
+
+        Assert.Equal(new DateTime(2026, 11, 23, 14, 30, 0, DateTimeKind.Utc).AddTicks(1234560), request.From!.Value.Utc);
     }
 
     [Fact]
@@ -86,6 +136,17 @@ public sealed class ListQueryTests
         Assert.Equal(["from"], Assert.Single(after).MemberNames);
         Assert.Empty(sameDay);
     }
+
+    [Theory]
+    [InlineData("2026-01-31T12:00:01", "2026-01-31T12:00:00", false)]
+    [InlineData("2026-01-31T12:00:00", "2026-01-31T12:00:00", true)]
+    [InlineData("2026-01-31T12:00:00", "2026-01-31", true)]
+    [InlineData("2026-02-01T00:00:00", "2026-01-31", false)]
+    [InlineData("2026-01-31", "2026-01-30T23:59:59", false)]
+    [InlineData("2026-01-31T13:00:00+02:00", "2026-01-31T10:59:59Z", false)]
+    [InlineData("2026-01-31T13:00:00+02:00", "2026-01-31T11:00:00Z", true)]
+    public void FromAndTo_AreComparedAsMoments(string from, string to, bool valid) =>
+        Assert.Equal(valid, Validate(new ListQuery { From = from, To = to }).Count == 0);
 
     [Theory]
     [InlineData("up")]

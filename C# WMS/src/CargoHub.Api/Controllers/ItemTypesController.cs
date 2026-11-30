@@ -29,12 +29,14 @@ public class ItemTypesController(ItemTypesService itemTypesService) : Controller
         return itemType is null ? NotFound() : Ok(itemType);
     }
 
-    /// Returns the IDs of items of an item type.
+    /// Returns one page of the IDs of items of an item type.
     [HttpGet("{id:int}/items")]
-    public async Task<ActionResult<IEnumerable<int>>> GetItemTypeItems(
-        int id, CancellationToken cancellationToken)
+    [ProducesResponseType<PagedResult<int>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<PagedResult<int>>> GetItemTypeItems(
+        int id, [FromQuery] ListQuery query, CancellationToken cancellationToken)
     {
-        var items = await itemTypesService.GetItemsAsync(id, cancellationToken);
+        var items = await itemTypesService.GetItemsAsync(id, query.ToPageRequest(), cancellationToken);
         return Ok(items);
     }
 

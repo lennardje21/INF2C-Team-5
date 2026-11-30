@@ -80,16 +80,16 @@ public sealed class ShipmentsControllerTests(ApiFixture fixture)
     [Fact]
     public async Task GetShipmentOrders_ReturnsTheOrderId()
     {
-        Assert.Equal(new[] { 1 }, await _client.GetFromJsonAsync<int[]>($"{Url}/1/orders"));
+        Assert.Equal(new[] { 1 }, (await _client.GetPageAsync<int>($"{Url}/1/orders")).Items);
     }
 
     [Fact]
     public async Task GetShipmentItems_ReturnsTheItems()
     {
-        var items = await _client.GetFromJsonAsync<List<ShipmentItem>>($"{Url}/2/items");
+        var items = await _client.GetAllAsync<ShipmentItem>($"{Url}/2/items");
 
         Assert.Equal(await fixture.QueryIntAsync(
-            "SELECT COUNT(*) FROM `shipment_item` WHERE `shipment_id` = 2"), items!.Count);
+            "SELECT COUNT(*) FROM `shipment_item` WHERE `shipment_id` = 2"), items.Count);
         Assert.True(items.Count > 1);
         Assert.All(items, i => Assert.Equal(2, i.ShipmentId));
     }
@@ -222,7 +222,7 @@ public sealed class ShipmentsControllerTests(ApiFixture fixture)
         var response = await _client.PutAsJsonAsync($"{Url}/{created.Id}/orders", new[] { 4 });
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.Equal(new[] { 4 }, await _client.GetFromJsonAsync<int[]>($"{Url}/{created.Id}/orders"));
+        Assert.Equal(new[] { 4 }, (await _client.GetPageAsync<int>($"{Url}/{created.Id}/orders")).Items);
     }
 
     [Theory]
@@ -256,7 +256,7 @@ public sealed class ShipmentsControllerTests(ApiFixture fixture)
         var response = await _client.PutAsJsonAsync($"{Url}/{created.Id}/items", new[] { Item(20, 10), Item(22, 5) });
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        var items = (await _client.GetFromJsonAsync<List<ShipmentItem>>($"{Url}/{created.Id}/items"))!;
+        var items = await _client.GetAllAsync<ShipmentItem>($"{Url}/{created.Id}/items");
         Assert.Equal([(20, 10), (22, 5)], items.Select(i => (i.ItemId, i.Amount)).OrderBy(i => i.ItemId));
         Assert.Equal(q20 + 4, await QuantityOrderedAsync(20));
         Assert.Equal(Math.Max(0, q21 - 3), await QuantityOrderedAsync(21));
@@ -273,7 +273,7 @@ public sealed class ShipmentsControllerTests(ApiFixture fixture)
         var response = await _client.PutAsJsonAsync($"{Url}/{created.Id}/items", new[] { Item(23, 8), Item(999999, 1) });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var item = Assert.Single((await _client.GetFromJsonAsync<List<ShipmentItem>>($"{Url}/{created.Id}/items"))!);
+        var item = Assert.Single(await _client.GetAllAsync<ShipmentItem>($"{Url}/{created.Id}/items"));
         Assert.Equal((23, 2), (item.ItemId, item.Amount));
         Assert.Equal(q23, await QuantityOrderedAsync(23));
     }
@@ -297,7 +297,7 @@ public sealed class ShipmentsControllerTests(ApiFixture fixture)
         await Task.WhenAll(Enumerable.Range(0, 50).Select(_ =>
             _client.PutAsJsonAsync($"{Url}/{created.Id}/items", new[] { Item(30, random.Next(1, 41)) })));
 
-        var item = Assert.Single((await _client.GetFromJsonAsync<List<ShipmentItem>>($"{Url}/{created.Id}/items"))!);
+        var item = Assert.Single(await _client.GetAllAsync<ShipmentItem>($"{Url}/{created.Id}/items"));
         Assert.Equal(before + item.Amount - 1, await QuantityOrderedAsync(30));
     }
 

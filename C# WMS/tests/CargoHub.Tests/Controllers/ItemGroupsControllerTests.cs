@@ -62,7 +62,7 @@ public sealed class ItemGroupsControllerTests(ApiFixture fixture)
         var expectedCount = await fixture.QueryIntAsync(
             "SELECT COUNT(*) FROM `item` WHERE `item_group_id` = @id", ("@id", itemGroupId));
 
-        var items = await _client.GetFromJsonAsync<List<int>>($"{Url}/{itemGroupId}/items");
+        var items = await _client.GetAllAsync<int>($"{Url}/{itemGroupId}/items");
         var allItems = await _client.GetAllAsync<Item>("/api/v2/items");
 
         Assert.NotNull(items);
@@ -78,7 +78,9 @@ public sealed class ItemGroupsControllerTests(ApiFixture fixture)
         var response = await _client.GetAsync($"{Url}/999999/items");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("[]", (await response.Content.ReadAsStringAsync()).Trim());
+        var page = (await response.Content.ReadFromJsonAsync<PagedResponse<int>>())!;
+        Assert.Empty(page.Items);
+        Assert.Equal(0, page.Total);
     }
 
     [Fact]

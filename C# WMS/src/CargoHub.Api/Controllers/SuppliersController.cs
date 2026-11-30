@@ -35,12 +35,14 @@ public class SuppliersController(SuppliersService suppliersService) : Controller
         return Ok(supplier);
     }
 
-    /// <summary>Returns the items supplied by a supplier.</summary>
+    /// <summary>Returns one page of the items supplied by a supplier.</summary>
     [HttpGet("{id:int}/items")]
-    public async Task<ActionResult<IEnumerable<Item>>> GetSupplierItems(
-        int id, CancellationToken cancellationToken)
+    [ProducesResponseType<PagedResult<Item>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<PagedResult<Item>>> GetSupplierItems(
+        int id, [FromQuery] ListQuery query, CancellationToken cancellationToken)
     {
-        var items = await suppliersService.GetItemsAsync(id, cancellationToken);
+        var items = await suppliersService.GetItemsAsync(id, query.ToPageRequest(), cancellationToken);
         return Ok(items);
     }
 

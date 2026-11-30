@@ -37,10 +37,13 @@ public class WarehousesController(WarehousesService warehousesService) : Control
 
 	// GET: api/v2/warehouses/{id}/locations
     [HttpGet("{id:int}/locations")]
-    public async Task<ActionResult<IEnumerable<Location>>> GetWarehouseLocations(
-        int id, CancellationToken cancellationToken)
+    [ProducesResponseType<PagedResult<Location>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PagedResult<Location>>> GetWarehouseLocations(
+        int id, [FromQuery] ListQuery query, CancellationToken cancellationToken)
     {
-        var locations = await warehousesService.GetLocationsAsync(id, cancellationToken);
+        var locations = await warehousesService.GetLocationsAsync(id, query.ToPageRequest(), cancellationToken);
 
         if (locations is null)
         {

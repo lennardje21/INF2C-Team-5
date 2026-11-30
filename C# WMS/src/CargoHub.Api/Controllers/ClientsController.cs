@@ -35,11 +35,15 @@ public class ClientsController(ClientsService clientsService) : ControllerBase
         return Ok(client);
     }
 
-    /// <summary>Returns the orders of the client, with their items.</summary>
+    /// <summary>Returns one page of the orders of the client, with their items.</summary>
     [HttpGet("{id:int}/orders")]
-    public async Task<ActionResult<IEnumerable<Order>>> GetClientOrders(int id, CancellationToken cancellationToken)
+    [ProducesResponseType<PagedResult<Order>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PagedResult<Order>>> GetClientOrders(
+        int id, [FromQuery] ListQuery query, CancellationToken cancellationToken)
     {
-        var orders = await clientsService.GetOrdersAsync(id, cancellationToken);
+        var orders = await clientsService.GetOrdersAsync(id, query.ToPageRequest(), cancellationToken);
 
         if (orders is null)
         {

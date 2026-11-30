@@ -29,12 +29,14 @@ public class ItemLinesController(ItemLinesService itemLinesService) : Controller
         return itemLine is null ? NotFound() : Ok(itemLine);
     }
 
-    /// Returns the IDs of items in an item line.
+    /// Returns one page of the IDs of items in an item line.
     [HttpGet("{id:int}/items")]
-    public async Task<ActionResult<IEnumerable<int>>> GetItemLineItems(
-        int id, CancellationToken cancellationToken)
+    [ProducesResponseType<PagedResult<int>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<PagedResult<int>>> GetItemLineItems(
+        int id, [FromQuery] ListQuery query, CancellationToken cancellationToken)
     {
-        var items = await itemLinesService.GetItemsAsync(id, cancellationToken);
+        var items = await itemLinesService.GetItemsAsync(id, query.ToPageRequest(), cancellationToken);
         return Ok(items);
     }
 

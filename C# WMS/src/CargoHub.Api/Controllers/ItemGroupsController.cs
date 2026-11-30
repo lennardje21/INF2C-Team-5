@@ -29,12 +29,14 @@ public class ItemGroupsController(ItemGroupsService itemGroupsService) : Control
         return itemGroup is null ? NotFound() : Ok(itemGroup);
     }
 
-    /// Returns the IDs of items in an item group.
+    /// Returns one page of the IDs of items in an item group.
     [HttpGet("{id:int}/items")]
-    public async Task<ActionResult<IEnumerable<int>>> GetItemGroupItems(
-        int id, CancellationToken cancellationToken)
+    [ProducesResponseType<PagedResult<int>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<PagedResult<int>>> GetItemGroupItems(
+        int id, [FromQuery] ListQuery query, CancellationToken cancellationToken)
     {
-        var items = await itemGroupsService.GetItemsAsync(id, cancellationToken);
+        var items = await itemGroupsService.GetItemsAsync(id, query.ToPageRequest(), cancellationToken);
         return Ok(items);
     }
 

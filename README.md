@@ -76,9 +76,13 @@ bar cannot send this header.
 
 ## Lists: paging, filtering and sorting
 
-Every list endpoint (`/items`, `/orders`, `/shipments`, `/transfers`, `/warehouses`,
-`/locations`, `/clients`, `/suppliers`, `/inventories`, `/item_lines`, `/item_groups`,
-`/item_types` and `/accounts`) returns one page:
+Every GET endpoint that returns a list returns one page: the top-level lists (`/items`,
+`/orders`, `/shipments`, `/transfers`, `/warehouses`, `/locations`, `/clients`, `/suppliers`,
+`/inventories`, `/item_lines`, `/item_groups`, `/item_types` and `/accounts`) and the lists
+inside one record (`/clients/{id}/orders`, `/item_groups/{id}/items`, `/item_lines/{id}/items`,
+`/item_types/{id}/items`, `/items/{id}/inventory`, `/orders/{id}/items`,
+`/shipments/{id}/orders`, `/shipments/{id}/items`, `/suppliers/{id}/items`,
+`/transfers/{id}/items` and `/warehouses/{id}/locations`):
 
 ```json
 { "items": [...], "page": 1, "size": 50, "total": 6132, "totalPages": 123 }
@@ -88,14 +92,23 @@ Every list endpoint (`/items`, `/orders`, `/shipments`, `/transfers`, `/warehous
 |-----------|---------|---------|
 | `page`    | Page number, starting at 1. A page past the end gives `200` with empty `items`. | `1` |
 | `size`    | Rows per page, 1 to 100. | `50` |
-| `from`    | Only rows updated on or after this day (ISO 8601 date, UTC, e.g. `2026-01-01`). | none |
-| `to`      | Only rows updated on or before this day; the whole day counts. | none |
+| `from`    | Only rows updated at or after this moment. | none |
+| `to`      | Only rows updated at or before this moment. | none |
 | `sort`    | `asc` (oldest first) or `desc` (newest first), on `updated_at`. | `desc` |
 
-For example `/api/v2/orders?from=2026-01-01&to=2026-01-31&sort=asc&page=2`. An invalid
-value gives `400`, and `errors` names the parameter. Lists inside one record, such as
-`/orders/{id}/items`, are not paged and keep returning a plain array.
+`from` and `to` are ISO 8601, either a date (`2026-01-31`) or a date-time
+(`2026-01-31T14:30:00`). A date-time is UTC unless it has an offset (`Z`, `+01:00`; write
+the `+` as `%2B` in a URL). A date without a time is the whole day: `from=2026-01-31`
+starts at midnight and `to=2026-01-31` includes everything up to the end of that day.
+Rows with the same `updated_at` are ordered by id, in the direction of `sort`.
 
+For example `/api/v2/orders?from=2026-01-01&to=2026-01-31&sort=asc&page=2`. An invalid
+value gives `400`, and `errors` names the parameter; so does a `from` after `to`.
+
+Some lists have no `updated_at` of their own: the lines of an order, shipment or transfer, and
+the order of a shipment. For those, `from`, `to` and `sort` use the `updated_at` of the record
+they belong to, so all lines are in or out of a range together, and `sort` only decides whether
+the highest or the lowest id comes first.
 
 ## Error responses
 

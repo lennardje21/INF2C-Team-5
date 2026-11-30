@@ -31,7 +31,7 @@ public sealed class AccountsService(
 
         var visible = (await accounts.GetAsync(connection, null, filters, cancellationToken))
             .Where(account => AccountPolicy.CanView(caller, account));
-        var result = page.Apply(visible, account => account.UpdatedAt);
+        var result = page.Apply(visible, account => account.UpdatedAt, account => account.Id);
 
         await LoadAccessAsync(connection, null, result.Items, cancellationToken);
 

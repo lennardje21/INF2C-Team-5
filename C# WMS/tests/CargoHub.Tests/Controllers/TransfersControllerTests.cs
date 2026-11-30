@@ -67,7 +67,7 @@ public sealed class TransfersControllerTests(ApiFixture fixture)
     [Fact]
     public async Task GetTransferItems_ReturnsItemsForTransfer()
     {
-        var items = await _client.GetFromJsonAsync<List<TransferItem>>($"{Url}/1/items");
+        var items = await _client.GetAllAsync<TransferItem>($"{Url}/1/items");
 
         Assert.NotNull(items);
         Assert.Equal(
