@@ -1,5 +1,7 @@
+using CargoHub.Api.Data;
 using CargoHub.Api.Models;
 using CargoHub.Api.Services;
+using CargoHub.Api.Validation;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CargoHub.Api.Controllers;
@@ -9,11 +11,14 @@ namespace CargoHub.Api.Controllers;
 [Route("api/v2/orders")]
 public class OrdersController(OrdersService ordersService) : ControllerBase
 {
-    /// <summary>Returns all orders with their items.</summary>
+    /// <summary>Returns one page of orders with their items.</summary>
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<Order>>> GetOrders(CancellationToken cancellationToken)
+    [ProducesResponseType<PagedResult<Order>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<PagedResult<Order>>> GetOrders(
+        [FromQuery] ListQuery query, CancellationToken cancellationToken)
     {
-        return Ok(await ordersService.GetAllAsync(cancellationToken));
+        return Ok(await ordersService.GetPageAsync(query.ToPageRequest(), cancellationToken));
     }
 
     /// <summary>Returns one order with its items.</summary>
@@ -30,11 +35,15 @@ public class OrdersController(OrdersService ordersService) : ControllerBase
         return Ok(order);
     }
 
-    /// <summary>Returns the items of the order.</summary>
+    /// <summary>Returns one page of the items of the order.</summary>
     [HttpGet("{id:int}/items")]
-    public async Task<ActionResult<IEnumerable<OrderItem>>> GetOrderItems(int id, CancellationToken cancellationToken)
+    [ProducesResponseType<PagedResult<OrderItem>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PagedResult<OrderItem>>> GetOrderItems(
+        int id, [FromQuery] ListQuery query, CancellationToken cancellationToken)
     {
-        var items = await ordersService.GetItemsAsync(id, cancellationToken);
+        var items = await ordersService.GetItemsAsync(id, query.ToPageRequest(), cancellationToken);
 
         if (items is null)
         {

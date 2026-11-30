@@ -1,0 +1,28 @@
+version: 2
+
+updates:
+  - package-ecosystem: "nuget"
+    directories:
+      - "/C# WMS/src/CargoHub.Api"
+      - "/C# WMS/tests/CargoHub.Tests"
+    schedule:
+      interval: "weekly"
+
+  - package-ecosystem: "docker"
+    directory: "/C# WMS"
+    schedule:
+      interval: "weekly"
+
+  - package-ecosystem: "docker-compose"
+    directories:
+      - "/C# WMS"
+      - "/C# WMS/deploy"
+    schedule:
+      interval: "weekly"
+    ignore:
+      - dependency-name: "ghcr.io/lennardje21/inf2c-team-5"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"

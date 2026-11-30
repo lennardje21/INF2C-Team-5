@@ -15,10 +15,11 @@ public sealed class ItemsService(
     private const int MaxDescriptionBytes = 65_535;
     private const decimal MaxUnitWeight = 999_999_999_999.999999m;
 
-    // Returns all items.
-    public Task<IReadOnlyList<Item>> GetAllAsync(CancellationToken cancellationToken = default)
+    // Returns one page of items.
+    public Task<PagedResult<Item>> GetPageAsync(
+        PageRequest page, CancellationToken cancellationToken = default)
     {
-        return items.GetAsync(cancellationToken: cancellationToken);
+        return items.GetAsync(page, cancellationToken: cancellationToken);
     }
 
     // Returns one item, or null if it does not exist.
@@ -29,25 +30,26 @@ public sealed class ItemsService(
         return result.SingleOrDefault();
     }
 
-    // Returns an item's inventory by location, or null if the item does not exist.
-    public async Task<IReadOnlyList<Inventory>?> GetInventoryAsync(
-        int id, CancellationToken cancellationToken = default)
+    // Returns one page of an item's inventory by location, or null if the item does not exist.
+    public async Task<PagedResult<Inventory>?> GetInventoryAsync(
+        int id, PageRequest page, CancellationToken cancellationToken = default)
     {
         if (await GetByIdAsync(id, cancellationToken) is null)
             return null;
 
         return await inventories.GetAsync(
-            new Dictionary<string, object?> { ["item_id"] = id }, cancellationToken);
+            page, new Dictionary<string, object?> { ["item_id"] = id }, cancellationToken);
     }
 
     // Returns the summed inventory quantities, or null if the item does not exist.
     public async Task<ItemInventoryTotals?> GetInventoryTotalsAsync(
         int id, CancellationToken cancellationToken = default)
     {
-        var itemInventory = await GetInventoryAsync(id, cancellationToken);
-        if (itemInventory is null)
+        if (await GetByIdAsync(id, cancellationToken) is null)
             return null;
 
+        var itemInventory = await inventories.GetAsync(
+            new Dictionary<string, object?> { ["item_id"] = id }, cancellationToken);
         return new ItemInventoryTotals(
             itemInventory.Sum(inventory => (long)inventory.QuantityExpected),
             itemInventory.Sum(inventory => (long)inventory.QuantityOrdered),

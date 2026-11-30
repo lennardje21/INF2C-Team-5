@@ -36,9 +36,8 @@ public sealed class WarehousesControllerTests(ApiFixture fixture)
     [Fact]
     public async Task GetWarehouses_ReturnsSeededWarehouses()
     {
-        var warehouses = await _client.GetFromJsonAsync<List<Warehouse>>(Url);
+        var warehouses = (await _client.GetPageAsync<Warehouse>(Url)).Items;
 
-        Assert.NotNull(warehouses);
         Assert.NotEmpty(warehouses);
         Assert.Contains(warehouses, warehouse => warehouse.Id == 1);
     }
@@ -180,10 +179,10 @@ public sealed class WarehousesControllerTests(ApiFixture fixture)
             ("@code", $"LOC-{Guid.NewGuid():N}"),
             ("@name", "Test Location"));
 
-        var locations = await _client.GetFromJsonAsync<List<Location>>(
+        var locations = await _client.GetAllAsync<Location>(
             $"{Url}/{warehouse.Id}/locations");
 
-        var location = Assert.Single(locations!);
+        var location = Assert.Single(locations);
         Assert.Equal(warehouse.Id, location.WarehouseId);
         Assert.Equal("Test Location", location.Name);
 
