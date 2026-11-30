@@ -13,7 +13,14 @@ namespace CargoHub.Api.Validation;
 /// </summary>
 public sealed class ListQuery : IValidatableObject
 {
+    // ISO 8601 date and date-time, with an optional offset (Z or +01:00); without one it is UTC.
     private const string DateFormat = "yyyy-MM-dd";
+    private static readonly string[] DateTimeFormats =
+    [
+        "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mmK",
+        "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ssK",
+        "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK"
+    ];
 
     [FromQuery(Name = "page")]
     [Description("Page number, starting at 1. Default 1.")]
@@ -24,11 +31,13 @@ public sealed class ListQuery : IValidatableObject
     public int? Size { get; set; }
 
     [FromQuery(Name = "from")]
-    [Description("Only rows updated on or after this day: an ISO 8601 date such as 2026-01-31 (UTC).")]
+    [Description("Only rows updated at or after this moment: an ISO 8601 date (2026-01-31, from the start of that day) " +
+        "or date-time (2026-01-31T14:30:00, UTC unless it has an offset such as Z or +01:00).")]
     public string? From { get; set; }
 
     [FromQuery(Name = "to")]
-    [Description("Only rows updated on or before this day, the whole day included: an ISO 8601 date such as 2026-01-31 (UTC).")]
+    [Description("Only rows updated at or before this moment: an ISO 8601 date (2026-01-31, the whole day included) " +
+        "or date-time (2026-01-31T14:30:00, UTC unless it has an offset such as Z or +01:00).")]
     public string? To { get; set; }
 
     [FromQuery(Name = "sort")]
@@ -61,8 +70,6 @@ public sealed class ListQuery : IValidatableObject
 
         var from = ParseDate("from", From, errors);
         var to = ParseDate("to", To, errors);
-        if (from > to)
-            errors.Add(("from", "from must not be after to."));
 
         var sort = SortDirection.Desc;
         if (Sort is not null)
@@ -73,16 +80,23 @@ public sealed class ListQuery : IValidatableObject
                 errors.Add(("sort", "sort must be 'asc' or 'desc'."));
         }
 
-        return (new PageRequest(page, size, from, to, sort), errors);
+        var request = new PageRequest(page, size, from, to, sort);
+        if (request.FromInclusive >= request.ToExclusive)
+            errors.Add(("from", "from must not be after to."));
+        return (request, errors);
     }
 
-    private static DateOnly? ParseDate(string parameter, string? value, List<(string, string)> errors)
+    private static PageDate? ParseDate(string parameter, string? value, List<(string, string)> errors)
     {
         if (value is null)
             return null;
-        if (DateOnly.TryParseExact(value, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
-            return date;
-        errors.Add((parameter, $"{parameter} must be an ISO 8601 date such as 2026-01-31."));
+        if (DateOnly.TryParseExact(value, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+            return PageDate.Day(day);
+        if (DateTimeOffset.TryParseExact(value, DateTimeFormats, CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal, out var moment))
+            return PageDate.At(moment.UtcDateTime);
+        errors.Add((parameter,
+            $"{parameter} must be an ISO 8601 date or date-time such as 2026-01-31 or 2026-01-31T14:30:00."));
         return null;
     }
 }

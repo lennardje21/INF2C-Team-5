@@ -48,8 +48,9 @@ public sealed class OrdersControllerTests(ApiFixture fixture)
 
     private async Task<List<string>> RawPricesAsync(string url)
     {
-        var json = JsonDocument.Parse(await _client.GetStringAsync(url)).RootElement;
-        return json.EnumerateArray().Select(i => i.GetProperty("unitPrice").GetRawText()).ToList();
+        // Oldest first, so the lines come in the order they were stored.
+        var json = JsonDocument.Parse(await _client.GetStringAsync($"{url}?sort=asc")).RootElement;
+        return json.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("unitPrice").GetRawText()).ToList();
     }
 
     [Fact]
@@ -419,7 +420,7 @@ public sealed class OrdersControllerTests(ApiFixture fixture)
         var response = await _client.PutAsJsonAsync($"{Url}/{created.Id}/items", new[] { Item(60, 10), Item(62, 5) });
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        var items = (await _client.GetFromJsonAsync<List<OrderItem>>($"{Url}/{created.Id}/items"))!;
+        var items = await _client.GetAllAsync<OrderItem>($"{Url}/{created.Id}/items");
         Assert.Equal([(60, 10), (62, 5)], items.Select(i => (i.ItemId, i.Amount)).OrderBy(i => i.ItemId));
         Assert.Equal(q60 + 4, await QuantityAllocatedAsync(60));
         Assert.Equal(Math.Max(0, q61 - 3), await QuantityAllocatedAsync(61));
@@ -436,7 +437,7 @@ public sealed class OrdersControllerTests(ApiFixture fixture)
         var response = await _client.PutAsJsonAsync($"{Url}/{created.Id}/items", new[] { Item(63, 8), Item(999999, 1) });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var item = Assert.Single((await _client.GetFromJsonAsync<List<OrderItem>>($"{Url}/{created.Id}/items"))!);
+        var item = Assert.Single(await _client.GetAllAsync<OrderItem>($"{Url}/{created.Id}/items"));
         Assert.Equal((63, 2), (item.ItemId, item.Amount));
         Assert.Equal(q63, await QuantityAllocatedAsync(63));
     }
@@ -460,7 +461,7 @@ public sealed class OrdersControllerTests(ApiFixture fixture)
         await Task.WhenAll(Enumerable.Range(0, 50).Select(_ =>
             _client.PutAsJsonAsync($"{Url}/{created.Id}/items", new[] { Item(70, random.Next(1, 41)) })));
 
-        var item = Assert.Single((await _client.GetFromJsonAsync<List<OrderItem>>($"{Url}/{created.Id}/items"))!);
+        var item = Assert.Single(await _client.GetAllAsync<OrderItem>($"{Url}/{created.Id}/items"));
         Assert.Equal(before + item.Amount - 1, await QuantityAllocatedAsync(70));
     }
 

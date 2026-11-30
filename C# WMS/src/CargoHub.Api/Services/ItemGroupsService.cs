@@ -27,13 +27,13 @@ public sealed class ItemGroupsService(
         return result.SingleOrDefault();
     }
 
-    /// Returns the IDs of items in an item group.
-    public async Task<IReadOnlyList<int>> GetItemsAsync(
-        int id, CancellationToken cancellationToken = default)
+    /// Returns one page of the IDs of items in an item group.
+    public async Task<PagedResult<int>> GetItemsAsync(
+        int id, PageRequest page, CancellationToken cancellationToken = default)
     {
         var result = await items.GetAsync(
-            new Dictionary<string, object?> { ["item_group_id"] = id }, cancellationToken);
-        return result.Select(item => item.Id).ToArray();
+            page, new Dictionary<string, object?> { ["item_group_id"] = id }, cancellationToken);
+        return result.Map(rows => rows.Select(item => item.Id).ToArray());
     }
 
     /// Creates an item group; the id and timestamps are set here.

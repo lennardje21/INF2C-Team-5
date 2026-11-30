@@ -179,10 +179,10 @@ public sealed class WarehousesControllerTests(ApiFixture fixture)
             ("@code", $"LOC-{Guid.NewGuid():N}"),
             ("@name", "Test Location"));
 
-        var locations = await _client.GetFromJsonAsync<List<Location>>(
+        var locations = await _client.GetAllAsync<Location>(
             $"{Url}/{warehouse.Id}/locations");
 
-        var location = Assert.Single(locations!);
+        var location = Assert.Single(locations);
         Assert.Equal(warehouse.Id, location.WarehouseId);
         Assert.Equal("Test Location", location.Name);
 

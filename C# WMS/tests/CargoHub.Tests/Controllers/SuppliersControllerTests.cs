@@ -73,9 +73,8 @@ public sealed class SuppliersControllerTests(ApiFixture fixture)
         var expectedCount = await fixture.QueryIntAsync(
             "SELECT COUNT(*) FROM `item` WHERE `supplier_id` = @id", ("@id", supplierId));
 
-        var items = await _client.GetFromJsonAsync<List<Item>>($"{Url}/{supplierId}/items");
+        var items = await _client.GetAllAsync<Item>($"{Url}/{supplierId}/items");
 
-        Assert.NotNull(items);
         Assert.Equal(expectedCount, items.Count);
         Assert.NotEmpty(items);
         Assert.All(items, item => Assert.Equal(supplierId, item.SupplierId));
@@ -87,7 +86,9 @@ public sealed class SuppliersControllerTests(ApiFixture fixture)
         var response = await _client.GetAsync($"{Url}/999999/items");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("[]", (await response.Content.ReadAsStringAsync()).Trim());
+        var page = (await response.Content.ReadFromJsonAsync<PagedResponse<Item>>())!;
+        Assert.Empty(page.Items);
+        Assert.Equal(0, page.Total);
     }
 
     [Fact]

@@ -41,11 +41,26 @@ public sealed class ShipmentsService(
         return await FindAsync(connection, null, id, cancellationToken);
     }
 
-    /// <summary>Returns the items of a shipment, or null if not found.</summary>
-    public async Task<IReadOnlyList<ShipmentItem>?> GetItemsAsync(int id, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Returns one page of the items of a shipment, or null if not found. A shipment line has no
+    /// updated_at of its own: from, to and sort use the one of its shipment (see OrdersService.GetItemsAsync).
+    /// </summary>
+    public async Task<PagedResult<ShipmentItem>?> GetItemsAsync(
+        int id, PageRequest page, CancellationToken cancellationToken = default)
     {
         var shipment = await GetByIdAsync(id, cancellationToken);
-        return shipment?.Items;
+        return shipment is null ? null : page.Apply(shipment.Items, _ => shipment.UpdatedAt, item => item.Id);
+    }
+
+    /// <summary>
+    /// Returns one page of the ids of the orders of a shipment, or null if not found. That is the one
+    /// order the shipment points to, dated by the shipment.
+    /// </summary>
+    public async Task<PagedResult<int>?> GetOrdersAsync(
+        int id, PageRequest page, CancellationToken cancellationToken = default)
+    {
+        var shipment = await GetByIdAsync(id, cancellationToken);
+        return shipment is null ? null : page.Apply(new[] { shipment.OrderId }, _ => shipment.UpdatedAt, orderId => orderId);
     }
 
     /// <summary>

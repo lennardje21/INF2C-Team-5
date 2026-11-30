@@ -23,12 +23,12 @@ public sealed class SuppliersService(
         return await FindAsync(connection, id, cancellationToken);
     }
 
-    /// <summary>Returns the items associated with a supplier.</summary>
-    public Task<IReadOnlyList<Item>> GetItemsAsync(
-        int id, CancellationToken cancellationToken = default)
+    /// <summary>Returns one page of the items associated with a supplier.</summary>
+    public Task<PagedResult<Item>> GetItemsAsync(
+        int id, PageRequest page, CancellationToken cancellationToken = default)
     {
         return items.GetAsync(
-            new Dictionary<string, object?> { ["supplier_id"] = id }, cancellationToken);
+            page, new Dictionary<string, object?> { ["supplier_id"] = id }, cancellationToken);
     }
 
     /// <summary>Creates a supplier; the id and timestamps are set here.</summary>

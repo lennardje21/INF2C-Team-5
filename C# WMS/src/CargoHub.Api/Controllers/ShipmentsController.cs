@@ -35,25 +35,33 @@ public class ShipmentsController(ShipmentsService shipmentsService) : Controller
         return Ok(shipment);
     }
 
-    /// <summary>Returns the order id of the shipment, as a list.</summary>
+    /// <summary>Returns one page with the order id of the shipment.</summary>
     [HttpGet("{id:int}/orders")]
-    public async Task<ActionResult<IEnumerable<int>>> GetShipmentOrders(int id, CancellationToken cancellationToken)
+    [ProducesResponseType<PagedResult<int>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PagedResult<int>>> GetShipmentOrders(
+        int id, [FromQuery] ListQuery query, CancellationToken cancellationToken)
     {
-        var shipment = await shipmentsService.GetByIdAsync(id, cancellationToken);
+        var orders = await shipmentsService.GetOrdersAsync(id, query.ToPageRequest(), cancellationToken);
 
-        if (shipment is null)
+        if (orders is null)
         {
             return NotFound();
         }
 
-        return Ok(new[] { shipment.OrderId });
+        return Ok(orders);
     }
 
-    /// <summary>Returns the items of the shipment.</summary>
+    /// <summary>Returns one page of the items of the shipment.</summary>
     [HttpGet("{id:int}/items")]
-    public async Task<ActionResult<IEnumerable<ShipmentItem>>> GetShipmentItems(int id, CancellationToken cancellationToken)
+    [ProducesResponseType<PagedResult<ShipmentItem>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PagedResult<ShipmentItem>>> GetShipmentItems(
+        int id, [FromQuery] ListQuery query, CancellationToken cancellationToken)
     {
-        var items = await shipmentsService.GetItemsAsync(id, cancellationToken);
+        var items = await shipmentsService.GetItemsAsync(id, query.ToPageRequest(), cancellationToken);
 
         if (items is null)
         {

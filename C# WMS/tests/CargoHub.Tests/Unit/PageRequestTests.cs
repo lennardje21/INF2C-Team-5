@@ -53,7 +53,7 @@ public sealed class PageRequestTests
     public void Apply_FiltersOnUpdatedAtIncludingTheWholeToDay()
     {
         var page = new PageRequest(From: new DateOnly(2026, 1, 31), To: new DateOnly(2026, 1, 31), Sort: SortDirection.Asc)
-            .Apply(Rows, row => row.UpdatedAt);
+            .Apply(Rows, row => row.UpdatedAt, row => row.Id);
 
         Assert.Equal([2, 3, 4], Ids(page));
         Assert.Equal(3, page.Total);
@@ -63,14 +63,14 @@ public sealed class PageRequestTests
     [InlineData(SortDirection.Asc, new[] { 1, 2, 3, 4, 5, 6 })]
     [InlineData(SortDirection.Desc, new[] { 6, 5, 4, 3, 2, 1 })]
     public void Apply_SortsOnUpdatedAt(SortDirection sort, int[] expected) =>
-        Assert.Equal(expected, Ids(new PageRequest(Sort: sort).Apply(Rows.AsEnumerable().Reverse(), row => row.UpdatedAt)));
+        Assert.Equal(expected, Ids(new PageRequest(Sort: sort).Apply(Rows.AsEnumerable().Reverse(), row => row.UpdatedAt, row => row.Id)));
 
     [Fact]
     public void Apply_CutsOutThePageAndKeepsTheTotal()
     {
         var request = new PageRequest(2, 4, Sort: SortDirection.Asc);
 
-        var page = request.Apply(Rows, row => row.UpdatedAt);
+        var page = request.Apply(Rows, row => row.UpdatedAt, row => row.Id);
 
         Assert.Equal([5, 6], Ids(page));
         Assert.Equal((2, 4, 6, 2), (page.Page, page.Size, page.Total, page.TotalPages));
@@ -79,7 +79,7 @@ public sealed class PageRequestTests
     [Fact]
     public void Apply_BeyondTheEnd_GivesAnEmptyPage()
     {
-        var page = new PageRequest(int.MaxValue, 100).Apply(Rows, row => row.UpdatedAt);
+        var page = new PageRequest(int.MaxValue, 100).Apply(Rows, row => row.UpdatedAt, row => row.Id);
 
         Assert.Empty(page.Items);
         Assert.Equal(6, page.Total);
@@ -111,4 +111,91 @@ public sealed class PageRequestTests
     [InlineData(6132, 50, 123)]
     public void TotalPages_RoundsUp(int total, int size, int expected) =>
         Assert.Equal(expected, new PagedResult<int>([], 1, size, total).TotalPages);
+
+    // A date-time is a point in time, not a whole day
+
+    [Fact]
+    public void An_InstantTo_CountsUpToAndIncludingThatMoment()
+    {
+        var to = Utc(2026, 1, 31, 14, 30, 0);
+        var request = new PageRequest(To: PageDate.At(to));
+
+        Assert.Equal(to.AddTicks(TimeSpan.TicksPerMicrosecond), request.ToExclusive);
+        var rows = new[]
+        {
+            new Row(1, to.AddTicks(-TimeSpan.TicksPerMicrosecond)),
+            new Row(2, to),
+            new Row(3, to.AddTicks(TimeSpan.TicksPerMicrosecond))
+        };
+        Assert.Equal([2, 1], Ids(request.Apply(rows, row => row.UpdatedAt, row => row.Id)));
+    }
+
+    [Fact]
+    public void An_InstantFrom_StartsAtThatMoment()
+    {
+        var from = Utc(2026, 1, 31, 14, 30, 0);
+        var request = new PageRequest(From: PageDate.At(from), Sort: SortDirection.Asc);
+
+        Assert.Equal(from, request.FromInclusive);
+        var rows = new[] { new Row(1, from.AddSeconds(-1)), new Row(2, from), new Row(3, from.AddSeconds(1)) };
+        Assert.Equal([2, 3], Ids(request.Apply(rows, row => row.UpdatedAt, row => row.Id)));
+    }
+
+    [Fact]
+    public void A_DayAndAnInstant_CanBeMixed()
+    {
+        // From the afternoon of the 31st through the whole of the 31st.
+        var request = new PageRequest(From: PageDate.At(Utc(2026, 1, 31, 12)), To: new DateOnly(2026, 1, 31),
+            Sort: SortDirection.Asc);
+
+        var page = request.Apply(Rows, row => row.UpdatedAt, row => row.Id);
+
+        Assert.Equal([3, 4], Ids(page));
+        request.EnsureValid();
+    }
+
+    [Fact]
+    public void EnsureValid_RejectsAnInstantFromAfterAnInstantTo()
+    {
+        var request = new PageRequest(From: PageDate.At(Utc(2026, 1, 31, 12, 0, 1)), To: PageDate.At(Utc(2026, 1, 31, 12)));
+
+        Assert.Throws<ArgumentException>(request.EnsureValid);
+    }
+
+    [Fact]
+    public void EnsureValid_AcceptsFromEqualToTo_AndTheSameDay()
+    {
+        var moment = PageDate.At(Utc(2026, 1, 31, 12));
+        var day = new DateOnly(2026, 1, 31);
+
+        new PageRequest(From: moment, To: moment).EnsureValid();
+        new PageRequest(From: day, To: day).EnsureValid();
+    }
+
+    [Fact]
+    public void AnInstantAtTheEndOfTheCalendar_HasNoUpperBound() =>
+        Assert.Null(new PageRequest(To: PageDate.At(DateTime.MaxValue)).ToExclusive);
+
+    [Fact]
+    public void AnInstantIsKeptToTheMicrosecond_ThePrecisionOfTheDatabase()
+    {
+        var to = Utc(2026, 1, 31, 14, 30, 0).AddTicks(1234567);
+
+        var exclusive = new PageRequest(To: PageDate.At(to)).ToExclusive;
+
+        Assert.Equal(Utc(2026, 1, 31, 14, 30, 0).AddTicks(1234560 + TimeSpan.TicksPerMicrosecond), exclusive);
+    }
+
+    [Fact]
+    public void Apply_OrdersRowsWithTheSameUpdatedAtByKeyInTheRequestedDirection()
+    {
+        var same = Utc(2026, 1, 31);
+        var rows = new[] { new Row(2, same), new Row(3, same), new Row(1, same) };
+
+        var desc = new PageRequest().Apply(rows, row => row.UpdatedAt, row => row.Id);
+        var asc = new PageRequest(Sort: SortDirection.Asc).Apply(rows, row => row.UpdatedAt, row => row.Id);
+
+        Assert.Equal([3, 2, 1], Ids(desc));
+        Assert.Equal([1, 2, 3], Ids(asc));
+    }
 }

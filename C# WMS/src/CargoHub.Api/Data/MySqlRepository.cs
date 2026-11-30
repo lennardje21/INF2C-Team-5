@@ -112,14 +112,19 @@ public sealed class MySqlRepository<T>(MySqlConnectionFactory factory) where T :
     }
 
     // A value that is a list of ids matches any of them (IN); anything else must be equal (<=>, so null works).
+    // A key of several columns joined by '|' matches when any of those columns is equal.
     private static List<string> Conditions(MySqlCommand command, IReadOnlyDictionary<string, object?>? filters)
     {
         var conditions = new List<string>();
         var parameters = 0;
-        foreach (var (column, value) in filters ?? new Dictionary<string, object?>())
+        foreach (var (key, value) in filters ?? new Dictionary<string, object?>())
         {
-            if (!Columns.ContainsKey(column))
-                throw new ArgumentException($"Unknown column: {column}", nameof(filters));
+            var columns = key.Split('|');
+            foreach (var column in columns)
+            {
+                if (!Columns.ContainsKey(column))
+                    throw new ArgumentException($"Unknown column: {column}", nameof(filters));
+            }
             if (value is IEnumerable<int> ids)
             {
                 var names = new List<string>();
@@ -129,15 +134,20 @@ public sealed class MySqlRepository<T>(MySqlConnectionFactory factory) where T :
                     names.Add(name);
                     command.Parameters.AddWithValue(name, id);
                 }
-                conditions.Add(names.Count == 0 ? "FALSE" : $"`{column}` IN ({string.Join(", ", names)})");
+                conditions.Add(names.Count == 0 ? "FALSE" : AnyColumn(columns, $"IN ({string.Join(", ", names)})"));
                 continue;
             }
             var parameter = $"@p{parameters++}";
-            conditions.Add($"`{column}` <=> {parameter}");
+            conditions.Add(AnyColumn(columns, $"<=> {parameter}"));
             command.Parameters.AddWithValue(parameter, ToDatabase(value));
         }
         return conditions;
     }
+
+    private static string AnyColumn(string[] columns, string comparison) =>
+        columns.Length == 1
+            ? $"`{columns[0]}` {comparison}"
+            : "(" + string.Join(" OR ", columns.Select(column => $"`{column}` {comparison}")) + ")";
 
     private static string Where(List<string> conditions) =>
         conditions.Count == 0 ? "" : " WHERE " + string.Join(" AND ", conditions);

@@ -29,12 +29,15 @@ public class ItemsController(ItemsService itemsService) : ControllerBase
         return item is null ? NotFound() : Ok(item);
     }
 
-    // Returns the inventory for an item at each location.
+    // Returns one page of the inventory for an item at each location.
     [HttpGet("{id:int}/inventory")]
-    public async Task<ActionResult<IEnumerable<Inventory>>> GetItemInventory(
-        int id, CancellationToken cancellationToken)
+    [ProducesResponseType<PagedResult<Inventory>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PagedResult<Inventory>>> GetItemInventory(
+        int id, [FromQuery] ListQuery query, CancellationToken cancellationToken)
     {
-        var inventory = await itemsService.GetInventoryAsync(id, cancellationToken);
+        var inventory = await itemsService.GetInventoryAsync(id, query.ToPageRequest(), cancellationToken);
         return inventory is null ? NotFound() : Ok(inventory);
     }
 
