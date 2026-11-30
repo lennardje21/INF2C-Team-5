@@ -47,7 +47,7 @@ jobs:
       MYSQL_PORT: '3307'
       CARGOHUB_TEST_MYSQL: 'Server=localhost;Port=3307;Database=cargohub;User ID=cargohub;Password=ci-test-password'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
@@ -106,7 +106,7 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build image
         env:
           REPOSITORY: ${{ github.repository }}
