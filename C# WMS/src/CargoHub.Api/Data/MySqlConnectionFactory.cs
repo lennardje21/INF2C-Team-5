@@ -9,7 +9,7 @@ public sealed class MySqlConnectionFactory(IConfiguration configuration)
 
     // Opens a connection from a separate pool of at most 2 connections. MySqlConnector keeps
     // one pool per connection string, so a different application name gives a different pool.
-    // When requests use up the normal pool under heavy load, /health then does not have to
+    // When requests use up the normal pool under heavy load, /api/v2/health then does not have to
     // wait behind them, and the watchdog does not restart a container that is only busy.
     public Task<MySqlConnection> OpenHealthCheckAsync(CancellationToken cancellationToken = default) =>
         OpenAsync(healthCheck: true, cancellationToken);

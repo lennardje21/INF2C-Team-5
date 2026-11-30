@@ -1,14 +1,14 @@
 # Uptime monitoring
 
 `GET /metrics/uptime?SLA=99.99` returns the CargoHub monitor's availability over
-the preceding seven days in UTC. The endpoint is public and is listed in `/docs`.
+the preceding seven days in UTC. The endpoint is public and is listed in `/api/v2/docs`.
 `SLA` defaults to `99.99` and accepts decimal values from `0` through `100`.
 Invalid values return HTTP 400 with problem details.
 
 ## Configure Uptime Kuma
 
 Use the provided Uptime Kuma instance to create or select an HTTP monitor for the
-externally reachable `https://YOUR_HOST/health` endpoint. `/health` checks the API
+externally reachable `https://YOUR_HOST/api/v2/health` endpoint. `/api/v2/health` checks the API
 and MySQL. The monitor should accept HTTP 200 and follow the same public route
 customers use. Choose the correct protocol for your server's TLS configuration.
 

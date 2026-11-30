@@ -94,7 +94,7 @@ removes the oldest lines after that, so the logs only go back a limited time. Se
 
 ## Monitoring
 
-`http://145.24.237.19/health` returns `200 Healthy`, or `503 Unhealthy` when the API
+`http://145.24.237.19/api/v2/health` returns `200 Healthy`, or `503 Unhealthy` when the API
 cannot reach MySQL. It needs no API key. Docker uses it as the healthcheck of both API
 containers, so `ps` shows `(healthy)` or `(unhealthy)` next to the uptime.
 
