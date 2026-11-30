@@ -14,9 +14,10 @@ public sealed class ItemLinesService(
 {
     private const int MaxDescriptionBytes = 65_535;
 
-    /// Returns all item lines.
-    public Task<IReadOnlyList<ItemLine>> GetAllAsync(CancellationToken cancellationToken = default) =>
-        itemLines.GetAsync(cancellationToken: cancellationToken);
+    /// Returns one page of item lines.
+    public Task<PagedResult<ItemLine>> GetPageAsync(
+        PageRequest page, CancellationToken cancellationToken = default) =>
+        itemLines.GetAsync(page, cancellationToken: cancellationToken);
 
     /// Returns one item line, or null if it does not exist.
     public async Task<ItemLine?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
@@ -26,13 +27,13 @@ public sealed class ItemLinesService(
         return result.SingleOrDefault();
     }
 
-    /// Returns the IDs of items in an item line.
-    public async Task<IReadOnlyList<int>> GetItemsAsync(
-        int id, CancellationToken cancellationToken = default)
+    /// Returns one page of the IDs of items in an item line.
+    public async Task<PagedResult<int>> GetItemsAsync(
+        int id, PageRequest page, CancellationToken cancellationToken = default)
     {
         var result = await items.GetAsync(
-            new Dictionary<string, object?> { ["item_line_id"] = id }, cancellationToken);
-        return result.Select(item => item.Id).ToArray();
+            page, new Dictionary<string, object?> { ["item_line_id"] = id }, cancellationToken);
+        return result.Map(rows => rows.Select(item => item.Id).ToArray());
     }
 
     /// Creates an item line; the id and timestamps are set here.

@@ -1,5 +1,7 @@
+using CargoHub.Api.Data;
 using CargoHub.Api.Models;
 using CargoHub.Api.Services;
+using CargoHub.Api.Validation;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CargoHub.Api.Controllers;
@@ -10,10 +12,12 @@ public class WarehousesController(WarehousesService warehousesService) : Control
 {
 	// GET: api/v2/warehouses
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<Warehouse>>> GetWarehouses(
-        CancellationToken cancellationToken)
+    [ProducesResponseType<PagedResult<Warehouse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<PagedResult<Warehouse>>> GetWarehouses(
+        [FromQuery] ListQuery query, CancellationToken cancellationToken)
     {
-        return Ok(await warehousesService.GetAllAsync(cancellationToken));
+        return Ok(await warehousesService.GetPageAsync(query.ToPageRequest(), cancellationToken));
     }
 
 	// GET: api/v2/warehouses/{id}
@@ -33,10 +37,13 @@ public class WarehousesController(WarehousesService warehousesService) : Control
 
 	// GET: api/v2/warehouses/{id}/locations
     [HttpGet("{id:int}/locations")]
-    public async Task<ActionResult<IEnumerable<Location>>> GetWarehouseLocations(
-        int id, CancellationToken cancellationToken)
+    [ProducesResponseType<PagedResult<Location>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PagedResult<Location>>> GetWarehouseLocations(
+        int id, [FromQuery] ListQuery query, CancellationToken cancellationToken)
     {
-        var locations = await warehousesService.GetLocationsAsync(id, cancellationToken);
+        var locations = await warehousesService.GetLocationsAsync(id, query.ToPageRequest(), cancellationToken);
 
         if (locations is null)
         {

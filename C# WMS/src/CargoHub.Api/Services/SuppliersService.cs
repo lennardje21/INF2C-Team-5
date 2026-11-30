@@ -11,9 +11,10 @@ public sealed class SuppliersService(
     MySqlRepository<Supplier> suppliers,
     MySqlRepository<Item> items)
 {
-    /// <summary>Returns all suppliers.</summary>
-    public Task<IReadOnlyList<Supplier>> GetAllAsync(CancellationToken cancellationToken = default) =>
-        suppliers.GetAsync(cancellationToken: cancellationToken);
+    /// <summary>Returns one page of suppliers.</summary>
+    public Task<PagedResult<Supplier>> GetPageAsync(
+        PageRequest page, CancellationToken cancellationToken = default) =>
+        suppliers.GetAsync(page, cancellationToken: cancellationToken);
 
     /// <summary>Returns one supplier, or null if not found.</summary>
     public async Task<Supplier?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
@@ -22,12 +23,12 @@ public sealed class SuppliersService(
         return await FindAsync(connection, id, cancellationToken);
     }
 
-    /// <summary>Returns the items associated with a supplier.</summary>
-    public Task<IReadOnlyList<Item>> GetItemsAsync(
-        int id, CancellationToken cancellationToken = default)
+    /// <summary>Returns one page of the items associated with a supplier.</summary>
+    public Task<PagedResult<Item>> GetItemsAsync(
+        int id, PageRequest page, CancellationToken cancellationToken = default)
     {
         return items.GetAsync(
-            new Dictionary<string, object?> { ["supplier_id"] = id }, cancellationToken);
+            page, new Dictionary<string, object?> { ["supplier_id"] = id }, cancellationToken);
     }
 
     /// <summary>Creates a supplier; the id and timestamps are set here.</summary>

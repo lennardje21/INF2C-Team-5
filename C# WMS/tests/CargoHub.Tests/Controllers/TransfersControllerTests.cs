@@ -34,9 +34,8 @@ public sealed class TransfersControllerTests(ApiFixture fixture)
     [Fact]
     public async Task GetTransfers_ReturnsSeededTransfersWithItems()
     {
-        var transfers = await _client.GetFromJsonAsync<List<Transfer>>(Url);
+        var transfers = await _client.GetAllAsync<Transfer>(Url);
 
-        Assert.NotNull(transfers);
         Assert.True(transfers.Count >= 800);
         Assert.Contains(transfers, transfer => transfer.Items.Count > 0);
     }
@@ -68,7 +67,7 @@ public sealed class TransfersControllerTests(ApiFixture fixture)
     [Fact]
     public async Task GetTransferItems_ReturnsItemsForTransfer()
     {
-        var items = await _client.GetFromJsonAsync<List<TransferItem>>($"{Url}/1/items");
+        var items = await _client.GetAllAsync<TransferItem>($"{Url}/1/items");
 
         Assert.NotNull(items);
         Assert.Equal(

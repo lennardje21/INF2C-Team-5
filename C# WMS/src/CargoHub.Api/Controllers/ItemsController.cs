@@ -1,5 +1,7 @@
+using CargoHub.Api.Data;
 using CargoHub.Api.Models;
 using CargoHub.Api.Services;
+using CargoHub.Api.Validation;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CargoHub.Api.Controllers;
@@ -9,11 +11,14 @@ namespace CargoHub.Api.Controllers;
 [Route("api/v2/items")]
 public class ItemsController(ItemsService itemsService) : ControllerBase
 {
-    // Returns all items.
+    // Returns one page of items.
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<Item>>> GetItems(CancellationToken cancellationToken)
+    [ProducesResponseType<PagedResult<Item>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<PagedResult<Item>>> GetItems(
+        [FromQuery] ListQuery query, CancellationToken cancellationToken)
     {
-        return Ok(await itemsService.GetAllAsync(cancellationToken));
+        return Ok(await itemsService.GetPageAsync(query.ToPageRequest(), cancellationToken));
     }
 
     // Returns one item.
@@ -24,12 +29,15 @@ public class ItemsController(ItemsService itemsService) : ControllerBase
         return item is null ? NotFound() : Ok(item);
     }
 
-    // Returns the inventory for an item at each location.
+    // Returns one page of the inventory for an item at each location.
     [HttpGet("{id:int}/inventory")]
-    public async Task<ActionResult<IEnumerable<Inventory>>> GetItemInventory(
-        int id, CancellationToken cancellationToken)
+    [ProducesResponseType<PagedResult<Inventory>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PagedResult<Inventory>>> GetItemInventory(
+        int id, [FromQuery] ListQuery query, CancellationToken cancellationToken)
     {
-        var inventory = await itemsService.GetInventoryAsync(id, cancellationToken);
+        var inventory = await itemsService.GetInventoryAsync(id, query.ToPageRequest(), cancellationToken);
         return inventory is null ? NotFound() : Ok(inventory);
     }
 
