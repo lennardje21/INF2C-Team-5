@@ -48,7 +48,7 @@ jobs:
       CARGOHUB_TEST_MYSQL: 'Server=localhost;Port=3307;Database=cargohub;User ID=cargohub;Password=ci-test-password'
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
       - uses: actions/setup-python@v5
