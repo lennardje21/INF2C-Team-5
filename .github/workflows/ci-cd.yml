@@ -47,11 +47,11 @@ jobs:
       MYSQL_PORT: '3307'
       CARGOHUB_TEST_MYSQL: 'Server=localhost;Port=3307;Database=cargohub;User ID=cargohub;Password=ci-test-password'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Validate JSON to MySQL export
@@ -84,7 +84,7 @@ jobs:
           --blame-hang-timeout 5m
       - name: Upload test results and coverage
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-results
           path: test-results/
@@ -106,7 +106,7 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build image
         env:
           REPOSITORY: ${{ github.repository }}
