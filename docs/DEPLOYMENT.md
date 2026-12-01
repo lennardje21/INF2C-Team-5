@@ -217,3 +217,10 @@ key, nobody can use the API, so give it one right after the deployment (see
 
 Migration 003 adds the `floormanager` role and `deleted_at` to `account`, and gives the
 account CHECK constraints names. It changes no data; existing keys keep working.
+
+### 005: rate limiting
+
+Migration 005 adds the `rate_limit` table (NFR-4): one counter per API key hash, endpoint
+and time window, shared by `api-a` and `api-b`. It changes no data. The limits per endpoint
+are in `appsettings.json` under `RateLimiting`; `RATE_LIMIT_ENABLED=false` in `deploy/.env`
+switches rate limiting off.

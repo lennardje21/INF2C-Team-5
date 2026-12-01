@@ -287,4 +287,17 @@ CREATE TABLE `blockade_notification` (
     CHECK (`item_type` IN ('order', 'shipment', 'transfer'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
-INSERT INTO `schema_version` (`version`) VALUES (4);
+-- Rate limiting (NFR-4). One counter per API key, endpoint and fixed time window; api-a and
+-- api-b raise it with one atomic INSERT ... ON DUPLICATE KEY UPDATE. api_key is the SHA-256
+-- hash of the key, like account.api_key_hash, so the key itself is never stored. Old windows
+-- are deleted by the API (RateLimitCleanupWorker), using the index on window_start.
+CREATE TABLE `rate_limit` (
+    `api_key` CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `endpoint` VARCHAR(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    `window_start` DATETIME NOT NULL,
+    `count` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`api_key`, `endpoint`, `window_start`),
+    KEY `ix_rate_limit_window_start` (`window_start`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+INSERT INTO `schema_version` (`version`) VALUES (5);

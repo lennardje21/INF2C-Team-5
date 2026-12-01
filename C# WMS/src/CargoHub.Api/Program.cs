@@ -54,6 +54,15 @@ builder
 builder.Services.AddSingleton<CargoHub.Api.Monitoring.PerformanceLog>();
 builder.Services.AddHostedService(services => services.GetRequiredService<CargoHub.Api.Monitoring.PerformanceLog>());
 builder.Services.AddSingleton<CargoHub.Api.Monitoring.SlowRequestNotifier>();
+// Rate limiting (NFR-4): a limit per endpoint per API key, counted in MySQL so api-a and
+// api-b share it. The app refuses to start when a limit in the configuration is invalid.
+builder
+    .Services.AddOptions<CargoHub.Api.RateLimiting.RateLimitOptions>()
+    .Bind(builder.Configuration.GetSection(CargoHub.Api.RateLimiting.RateLimitOptions.SectionName))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+builder.Services.AddSingleton<CargoHub.Api.RateLimiting.RateLimitService>();
+builder.Services.AddHostedService<CargoHub.Api.RateLimiting.RateLimitCleanupWorker>();
 builder
     .Services.AddHealthChecks()
     .AddCheck<CargoHub.Api.Data.MySqlHealthCheck>("mysql", timeout: TimeSpan.FromSeconds(4));
@@ -116,6 +125,9 @@ app.MapScalarApiReference(
 app.UseHttpsRedirection();
 
 app.UseMiddleware<CargoHub.Api.Authentication.ApiKeyMiddleware>();
+
+// After the API key check, so only valid keys get a counter.
+app.UseMiddleware<CargoHub.Api.RateLimiting.RateLimitMiddleware>();
 
 app.UseAuthorization();
 
