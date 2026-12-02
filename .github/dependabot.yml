@@ -20,6 +20,10 @@ updates:
     groups:
       docker-updates:
         patterns: ["*"]
+    # A new major version needs a planned migration: .NET 11 cannot run this net10.0 app.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "docker-compose"
     target-branch: "development"
@@ -33,6 +37,10 @@ updates:
         patterns: ["*"]
     ignore:
       - dependency-name: "ghcr.io/lennardje21/inf2c-team-5"
+      # MySQL cannot upgrade an existing database across major versions (8.4 to 26.10
+      # refused to start in production), so a major bump needs a planned migration.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     target-branch: "development"
