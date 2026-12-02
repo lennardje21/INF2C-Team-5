@@ -366,6 +366,38 @@ public sealed class AccountsControllerTests(ApiFixture fixture) : IDisposable
         Assert.Equal(HttpStatusCode.OK, (await ClientWithKey(issued.ApiKey).GetAsync($"{Url}/me")).StatusCode);
     }
 
+    [Fact]
+    public async Task Admin_CanReplaceAUsersApiKeyInTheSameWarehouse()
+    {
+        var team = await CreateTeamAsync(Warehouse);
+
+        var response = await team.Admin.Client.PostAsync($"{Url}/{team.User.Id}/api_key", null);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var issued = Assert.IsType<IssuedApiKey>(await response.Content.ReadFromJsonAsync<IssuedApiKey>());
+        Assert.Equal(team.User.Id, issued.AccountId);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await team.User.Client.GetAsync($"{Url}/me")).StatusCode);
+        var account = await ClientWithKey(issued.ApiKey).GetFromJsonAsync<Account>($"{Url}/me");
+        Assert.Equal(team.User.Id, account!.Id);
+    }
+
+    [Fact]
+    public async Task ApiKeyReplacement_RespectsRoleAndWarehouseScope()
+    {
+        var team = await CreateTeamAsync(Warehouse);
+        var otherTeam = await CreateTeamAsync(OtherWarehouse);
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await otherTeam.Admin.Client.PostAsync($"{Url}/{team.User.Id}/api_key", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await team.Floormanager.Client.PostAsync($"{Url}/{team.User.Id}/api_key", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await team.Admin.Client.PostAsync($"{Url}/{team.Root.Id}/api_key", null)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, (await team.User.Client.GetAsync($"{Url}/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await team.Root.Client.GetAsync($"{Url}/me")).StatusCode);
+    }
+
     // Soft delete (FR-3.3)
 
     [Fact]

@@ -48,10 +48,11 @@ x-api: &api
     # Performance monitoring (NFR-2): slow requests are mailed to PERF_ALERT_EMAIL.
     Performance__SlowRequestThresholdMs: ${PERF_SLOW_REQUEST_MS:-300}
     Performance__AlertEmail: ${PERF_ALERT_EMAIL:-}
-  # perf-dd-mm-yyyy.log survives a deploy. api-a and api-b share the volume but each
-  # writes to its own subfolder, so they never write to the same file.
+  # perf-dd-mm-yyyy.log (NFR-2) and access-dd-mm-yyyy.log (NFR-3) survive a deploy.
+  # api-a and api-b share the volume but each writes to its own subfolder, so they never
+  # write to the same file.
   volumes:
-    - perf-logs:/app/logs
+    - api-logs:/app/logs
   # No published port: requests come in through nginx.
   # The runtime image has no curl, so bash sends the request itself.
   # Two failed checks 5s apart mark the container unhealthy, after which watchdog.sh
@@ -66,7 +67,7 @@ x-api: &api
 
 services:
   mysql:
-    image: mysql:8.4
+    image: mysql:26.10
     restart: unless-stopped
     logging: *logging
     # performance_schema is MySQL's built-in monitoring, which nothing here uses. Turning
@@ -92,7 +93,7 @@ services:
   api-b: *api
 
   nginx:
-    image: nginx:1.28
+    image: nginx:1.31
     restart: unless-stopped
     logging: *logging
     # A directory, not a single file: git replaces the file on deploy, and a file mount
@@ -104,4 +105,8 @@ services:
 
 volumes:
   mysql-data:
-  perf-logs:
+  # Holds both the performance and the access logs. The volume was first created as
+  # "perf-logs"; the fixed name keeps the logs already on the server instead of starting
+  # an empty volume on the next deploy.
+  api-logs:
+    name: cargohub_perf-logs

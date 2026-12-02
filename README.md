@@ -61,10 +61,15 @@ see the accounts further down, but cannot change them. Nobody changes or deletes
 account, or grants access they do not have themselves; that gives `403`, as does an account
 in another warehouse. A duplicate email gives `409`.
 
-Creating an account (`POST /api/v2/accounts`) returns its API key once;
-`POST /api/v2/accounts/{id}/api_key` replaces a key, also your own. `DELETE` is a soft
-delete: the account stays in the database without name, email or key, so its key stops
-working at once and the account no longer appears in the API.
+Creating an account (`POST /api/v2/accounts`) returns its API key once. To issue
+a new key for an existing account, send `POST /api/v2/accounts/{id}/api_key` with
+your `API_KEY` header and an empty body. An admin can do this for users and
+floormanagers in their own warehouse. Accounts can also replace their own key.
+The `200 OK` response contains the account ID and the new key. Save the key
+securely when you receive it. The previous key stops working immediately.
+
+`DELETE` soft-deletes the account. Its name, email and key are removed, and it
+no longer appears in the API.
 
 ```sh
 curl -H "API_KEY: your-key" http://localhost:3000/api/v2/warehouses/1
@@ -136,6 +141,57 @@ is at `/openapi/v2.json`. Neither page needs a key.
 The public `/metrics/uptime?SLA=99.99` endpoint reports weekly availability from
 Uptime Kuma. Configuration, the calculation and monitoring setup are described in
 [docs/UPTIME.md](docs/UPTIME.md).
+
+## Performance monitoring
+
+The API measures how long every request takes (except `/health`), also failed ones, and
+writes it as one JSON line to `perf-dd-mm-yyyy.log` (one file per day, UTC):
+
+```json
+{"endpoint":"/api/v2/items/5","duration_ms":120,"timestamp":"2026-12-01T14:30:00","status_code":200}
+```
+
+The files sit next to the access log: locally in `C# WMS/src/CargoHub.Api/logs/<machine name>/`,
+on the server in the `api-logs` volume (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
+
+A request slower than 300 ms sends a mail to `Performance:AlertEmail`, at most once per
+endpoint every 15 minutes. Locally the mail ends up in Mailpit (http://localhost:8025).
+To try it, set `Performance:TestEndpointEnabled` to `true` (already on in
+`appsettings.Development.json`) and call `GET /dev/slow?ms=500`.
+
+`GET /api/v2/metrics/performance?from=2026-12-01&to=2026-12-01` returns the measured
+requests from `from` up to and including `to` (dates as `yyyy-MM-dd`) and the percentage
+that stayed within the threshold (`null` when there were none). Every account with a valid
+API key may call it; invalid or reversed dates give `400`.
+
+| Setting (`Performance:`) | Default | Meaning |
+|---|---|---|
+| `SlowRequestThresholdMs` | `300` | Above this a request is slow |
+| `AlertCooldownMinutes` | `15` | At most one mail per endpoint in this time |
+| `AlertEmail` | empty | Who gets the mail; empty turns it off |
+| `LogDirectory` | `logs` | Folder for the log files |
+
+On the server, set the threshold and mail address with `PERF_SLOW_REQUEST_MS` and
+`PERF_ALERT_EMAIL` in `deploy/.env`.
+
+## Access audits
+
+Every request under `/api`, also the refused ones (`401`, `403`), is written as one JSON
+line to `access-dd-mm-yyyy.log` (one file per day, UTC):
+
+```json
+{"endpoint":"/api/v2/warehouses/1","method":"GET","account":12,"role":"user","status_code":200,"timestamp":"2026-12-01T14:30:00"}
+```
+
+`account` and `role` are `null` when the request had no valid API key. Lines are only
+appended, never changed, and are kept without a fixed retention period. Locally the files
+are in `C# WMS/src/CargoHub.Api/logs/<machine name>/`; on the server in the `api-logs`
+volume (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
+
+`GET /api/v2/access/audits?from=2026-12-01&to=2026-12-01` returns the lines from `from`
+up to and including `to` (dates as `yyyy-MM-dd`). Only a superroot, root or admin may call
+it (otherwise `403`); an admin only sees the lines of accounts in its own warehouse.
+Invalid or reversed dates give `400`.
 
 ## CI/CD
 
