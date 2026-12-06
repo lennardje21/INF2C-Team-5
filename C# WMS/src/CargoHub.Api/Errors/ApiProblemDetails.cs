@@ -38,6 +38,7 @@ public static class ApiProblemDetails
             405 => $"The method {request.Method} is not supported for '{request.Path}'. Check the Allow response header.",
             409 => "The operation conflicts with existing data or related resources.",
             415 => "The request content type is not supported. Send a JSON body with Content-Type: application/json.",
+            429 => "Too many requests to this endpoint with this API key. Try again after the number of seconds in the Retry-After response header.",
             >= 500 => "An unexpected server error occurred. Contact support with the traceId from this response.",
             _ => "The request could not be completed. Check the HTTP status code."
         };

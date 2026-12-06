@@ -67,11 +67,13 @@ public sealed class ApiFixture : IAsyncLifetime
             // Not "Development", so a developer's own user secrets are not loaded.
             builder.UseEnvironment("Testing");
             // The blockade job is switched off here so it does not run during other tests.
+            // Rate limiting too: every test shares one API key and would soon get 429.
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
                     ["ConnectionStrings:CargoHub"] = ConnectionString,
-                    ["BlockadeDetection:Enabled"] = "false"
+                    ["BlockadeDetection:Enabled"] = "false",
+                    ["RateLimiting:Enabled"] = "false"
                 }));
         });
         Client = _factory.CreateClient();

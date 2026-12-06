@@ -60,8 +60,8 @@ public sealed class ApiKeyMiddleware(RequestDelegate next, ILogger<ApiKeyMiddlew
         await next(context);
     }
 
-	// api/v2/{resource}/... -> resource
-    private static string? GetResource(PathString path)
+	// api/v2/{resource}/... -> resource. RateLimitMiddleware counts per resource too.
+    internal static string? GetResource(PathString path)
     {
         var segments = path.Value!.Split('/', StringSplitOptions.RemoveEmptyEntries);
         return segments.Length >= 3 && segments[1] == "v2" ? segments[2] : null;
