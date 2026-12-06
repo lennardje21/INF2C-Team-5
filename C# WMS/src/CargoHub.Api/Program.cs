@@ -63,6 +63,17 @@ builder
     .ValidateOnStart();
 builder.Services.AddSingleton<CargoHub.Api.RateLimiting.RateLimitService>();
 builder.Services.AddHostedService<CargoHub.Api.RateLimiting.RateLimitCleanupWorker>();
+
+// Access audits (NFR-3): who called which endpoint when, in access-dd-mm-yyyy.log, and
+// GET /api/v2/access/audits.
+builder
+    .Services.AddOptions<CargoHub.Api.Auditing.AccessLogOptions>()
+    .Bind(builder.Configuration.GetSection(CargoHub.Api.Auditing.AccessLogOptions.SectionName))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+builder.Services.AddSingleton<CargoHub.Api.Auditing.AccessLog>();
+builder.Services.AddHostedService(services => services.GetRequiredService<CargoHub.Api.Auditing.AccessLog>());
+builder.Services.AddScoped<CargoHub.Api.Auditing.AccessAuditService>();
 builder
     .Services.AddHealthChecks()
     .AddCheck<CargoHub.Api.Data.MySqlHealthCheck>("mysql", timeout: TimeSpan.FromSeconds(4));
@@ -124,6 +135,8 @@ app.MapScalarApiReference(
 
 app.UseHttpsRedirection();
 
+// Just before the API key check, so refused requests (401/403) are logged as well.
+app.UseMiddleware<CargoHub.Api.Auditing.AccessLogMiddleware>();
 app.UseMiddleware<CargoHub.Api.Authentication.ApiKeyMiddleware>();
 
 // After the API key check, so only valid keys get a counter.

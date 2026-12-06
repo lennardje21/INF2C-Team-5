@@ -92,6 +92,15 @@ Docker keeps at most 50 MB of logs per container (5 files of 10 MB, compressed) 
 removes the oldest lines after that, so the logs only go back a limited time. Set in
 `x-logging` in the compose file.
 
+The performance log (`perf-dd-mm-yyyy.log`) and the access log (`access-dd-mm-yyyy.log`)
+are separate files, not Docker logs, so that limit does not apply to them. They are in
+the `api-logs` volume (Docker name `cargohub_perf-logs`), which survives a deploy and is
+never cleaned up; each API container writes to its own subfolder. To read them:
+
+```sh
+sudo -u cargohub docker compose -f docker-compose.prod.yml exec api-a ls -R /app/logs
+```
+
 ## Monitoring
 
 `http://145.24.237.19/api/v2/health` returns `200 Healthy`, or `503 Unhealthy` when the API
