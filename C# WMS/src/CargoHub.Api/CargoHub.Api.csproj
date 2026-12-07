@@ -10,7 +10,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
     <PackageReference Include="MySqlConnector" Version="3.0.0" />
-    <PackageReference Include="Scalar.AspNetCore" Version="3.4.0" />
+    <PackageReference Include="Scalar.AspNetCore" Version="3.4.3" />
     <PackageReference Include="SocketIOClient" Version="4.0.5" />
   </ItemGroup>
 
