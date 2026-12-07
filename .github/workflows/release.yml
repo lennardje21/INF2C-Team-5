@@ -82,7 +82,7 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.merge.outputs.sha }}
       # Same steps as the container job in ci-cd.yml. A merge made with
